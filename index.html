@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loom • Garment sales</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5ef;color:#182f2a;font:15px/1.45 system-ui}main,header{max-width:1160px;margin:auto;padding:20px 4%}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{border-bottom:1px solid #d7ddd7}strong{font-size:24px;letter-spacing:-1px}strong i{display:inline-block;width:29px;height:24px;background:repeating-linear-gradient(115deg,#007864 0 5px,transparent 5px 8px);vertical-align:middle}h1{font-size:clamp(28px,4vw,40px);letter-spacing:-1.5px;margin:0}h2{font-size:18px;margin:0 0 16px}small,summary,footer{color:#50645f}button,select,input{font:inherit;border:1px solid #ccd6ce;background:white;color:inherit;padding:9px 13px;border-radius:9px;max-width:100%}button,summary,select{cursor:pointer}button:hover{border-color:#188975}.solid{background:#006653;color:white;border-color:#006653}nav{justify-content:start;margin:20px 0}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.charts{grid-template-columns:1.55fr 1fr;margin:14px 0}article,details{background:white;padding:20px;border-radius:16px;border:1px solid #e0e5dd;min-width:0}.grid b{font-size:clamp(20px,2.4vw,30px);display:block;letter-spacing:-1px;overflow-wrap:anywhere}.hero{background:#103f37;color:white}.hero small{color:#b9e9d9}.plot{height:182px;display:flex;gap:6px;align-items:end;overflow:auto}.col{flex:1;min-width:36px;text-align:center;font-size:11px}.bar{margin:4px auto;background:#168270;border-radius:5px 5px 0 0;width:68%;max-width:80px}.col:last-child .bar{background:#f2ab53}.track{height:8px;background:#ebeee9;border-radius:6px;margin:5px 0 12px}.track div{height:100%;background:#228977;border-radius:inherit}.wrap{overflow:auto;max-height:400px}table{width:100%;white-space:nowrap;border-collapse:collapse;font-size:14px}td,th{text-align:right;padding:12px 9px;border-bottom:1px solid #edf0ed}th{position:sticky;top:0;background:#f4f7f3}td:nth-child(-n+3),th:nth-child(-n+3){text-align:left}details,footer{margin-top:15px}#msg,.loss{color:#aa3921}#rank{max-height:215px;overflow:auto}#rank span{overflow-wrap:anywhere}#source{overflow-wrap:anywhere} @media(max-width:760px){.grid{grid-template-columns:1fr 1fr;gap:8px}.charts{grid-template-columns:1fr}article{padding:13px}button,select,input{font-size:14px;padding:9px}header,main{padding:14px 4%}}@media print{button,details,nav{display:none}.wrap,#rank{max-height:none;overflow:visible}}
+</style>
+<header><strong><i></i> Loom</strong><small>Garment sales &nbsp; / &nbsp; Offline workspace</small></header>
+<main><div class="row"><div><h1>Sales overview</h1><small id="source"></small></div><div class="row"><button id="demo">Load demo</button><button id="upload" class="solid">↑ Import CSV</button><input type="file" accept=".csv,text/csv" hidden id="file"></div></div>
+<div id="msg" role="alert"></div>
+<nav><select aria-label="Month" id="month"></select><select aria-label="Product" id="product"></select><input id="query" type="search" placeholder="Search invoice or item" aria-label="Search invoice or item"><button id="reset">Reset filters</button></nav>
+<div class="grid" id="stats"></div>
+<div class="grid charts"><article><div class="row"><h2 id="trend"></h2><small>INR</small></div><div class="plot" id="plot"></div></article><article><h2>Top products by sales</h2><div id="rank"></div></article></div>
+<article><div class="row"><h2 id="count"></h2><button id="save">↓ Export filtered CSV</button></div><div class="wrap"><table><thead><tr><th>Date</th><th>Invoice</th><th>Product</th><th>Qty</th><th>Unit cost</th><th>Unit price</th><th>Sales</th><th>Gross profit</th></tr></thead><tbody id="rows"></tbody></table></div><small id="note"></small></article>
+<details><summary>How to import your sales • CSV template</summary><p>Excel mein neeche wale columns rakho. Har item ki alag row banao. Date YYYY-MM-DD mein likho. Cost aur price ek piece ke liye rupees mein likho. CSV UTF-8 mein save karo.</p><pre style="overflow:auto">Date,Invoice,Product,Qty,Cost,Price
+2026-12-01,INV01,Shirt,5,250,350</pre><button id="template">Download sample CSV</button><p>Sales = Qty × Price. Gross profit = Sales − Qty × Cost. Margin = Gross profit ÷ Sales. Taxes, overheads and returns are excluded. Import replaces the current view. Reload to restore demo data.</p></details>
+<footer><small>Local processing only. Your file stays in this browser tab. Keep a copy of your CSV.</small></footer></main>
+<script>
+'use strict'
+const el=id=>document.getElementById(id),fmt=n=>'₹'+(n/100).toLocaleString('en-IN',{maximumFractionDigits:2}),head='Date,Invoice,Product,Qty,Cost,Price'
+const sample=[head]
+for(let m=1;m<=12;m++)for(let j=0;j<16;j++){
+ const k=(m+j*3)%5,c=[240,380,160,460,290][k]
+ sample.push(['2026-'+String(m).padStart(2,'0')+'-'+String(j+1).padStart(2,'0'),'G'+(1000+m*10+Math.floor(j/2)),['Shirts','Denim','T-shirts','Jackets','Kurtas'][k],3+(j*7+m*3)%13+Math.floor(m/3),c,c+40+((m+j)*31)%140].join(','))
+}
+let data=[],filtered=[]
+function parseCSV(s){
+ const list=[];let line=[],v='',inside=false,closed=false
+ s=s.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n')+'\n'
+ for(let i=0;i<s.length;i++){
+ const a=s[i]
+ if(inside){if(a!=='"')v+=a;else if(s[i+1]==='"'){v+='"';i++}else{inside=false;closed=true}}
+ else if(a===','||a==='\n'){line.push(v.trim());v='';closed=false;if(a==='\n'){if(line.length>1||line[0])list.push(line);line=[]}}
+ else if(a==='"'&&!v&&!closed)inside=true
+ else if(closed||a==='"')throw Error('Invalid CSV quotes')
+ else v+=a
+ }
+ if(inside||list.length<2||list[0].length!==6||list.shift().join(',').toLowerCase()!==head.toLowerCase())throw Error('Check the CSV template, quotes and header order.')
+ if(list.length>10000)throw Error('Use up to 10,000 rows.')
+ return list.map((fields,i)=>{
+ let [date,id,item,q,c,p]=fields
+ const price=x=>/^\d{1,7}(\.\d{1,2})?$/.test(x)
+ if(fields.length!==6||!/^\d{4}-\d\d-\d\d$/.test(date)||isNaN(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date||!id||!item||[id,item].some(x=>/^[=+@-]|[\x00-\x1f]/.test(x)||x.length>100)||!/^\d{1,5}$/.test(q)||+q<1||!price(c)||!price(p))throw Error('Check record '+(i+1)+' including date, invoice, product, quantity and prices.')
+ c=Math.round(+c*100);p=Math.round(+p*100)
+ return {date,id,item,q:+q,c,p,s:q*p,g:q*(p-c)}
+ })
+}
+function load(s,label){
+ const next=parseCSV(s)
+ if(!Number.isSafeInteger(next.reduce((a,r)=>a+r.q*Math.max(r.p,r.c),0)))throw Error('Totals too large. Split the file.')
+ data=next
+ for(const [id,key,title] of [['month',r=>r.date.slice(0,7),'All months'],['product',r=>r.item,'All products']]){
+ const box=el(id);box.replaceChildren(new Option(title,''));box.value=''
+ for(const x of [...new Set(data.map(key))].sort())box.add(new Option(x,x))
+ }
+ el('source').textContent=label+' · '+data.length+' line items';el('query').value='';el('msg').textContent='';render()
+}
+function group(fn){
+ const map=new Map()
+ for(const r of filtered){let k=fn(r);map.set(k,(map.get(k)||0)+r.s)}
+ return [...map]
+}
+function node(parent,tag,txt='',cls=''){const n=document.createElement(tag);n.textContent=txt;n.className=cls;parent.append(n);return n}
+function render(){
+ const m=el('month').value,t=el('product').value,q=el('query').value.trim().toLowerCase()
+ filtered=data.filter(r=>r.date.startsWith(m)&&(!t||r.item===t)&&(r.id+' '+r.item).toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date))
+ const sum=k=>filtered.reduce((a,r)=>a+r[k],0),s=sum('s'),g=sum('g')
+ for(const id of ['stats','plot','rank','rows'])el(id).replaceChildren()
+ for(const [name,value] of [['Total sales',fmt(s)],['Gross profit',fmt(g)],['Gross margin',s?(g/s*100).toFixed(1)+'%':'—'],['Pieces sold',sum('q').toLocaleString('en-IN')]]){
+ let card=node(el('stats'),'article','',name==='Total sales'?'hero':'');node(card,'small',name);node(card,'b',value,g<0&&name.startsWith('Gross')?'loss':'')
+ }
+ const dates=group(r=>r.date.slice(0,m?10:7)).reverse(),max=Math.max(1,...dates.map(a=>a[1]))
+ el('trend').textContent=m?'Sales by day':'Sales by month'
+ for(const [d,v] of dates){
+ let col=node(el('plot'),'div','','col');col.title=d+' • '+fmt(v)
+ node(col,'div',Intl.NumberFormat('en-IN',{notation:'compact',maximumFractionDigits:1}).format(v/100))
+ node(col,'div','','bar').style.height=(125*v/max)+'px'
+ node(col,'div',m?d.slice(-2):new Date(d+'-01T12:00').toLocaleString('en',{month:'short'})+(dates.length>12?' '+d.slice(2,4):''))
+ }
+ const items=group(r=>r.item).sort((a,b)=>b[1]-a[1])
+ for(const [x,v] of items.slice(0,10)){
+ let row=node(el('rank'),'div','','row');node(row,'span',x);node(row,'span',fmt(v));node(node(el('rank'),'div','','track'),'div').style.width=100*v/(items[0][1]||1)+'%'
+ }
+ el('count').textContent=filtered.length+' matching rows'
+ el('note').textContent=filtered.length>250?'Showing first 250 rows. Export includes all matches.':filtered.length?'':'No results. Try resetting the filters.'
+ el('save').disabled=!filtered.length
+ for(const r of filtered.slice(0,250)){let row=node(el('rows'),'tr');for(const v of [r.date,r.id,r.item,r.q,...[r.c,r.p,r.s,r.g].map(fmt)])node(row,'td',v)}
+}
+function download(lines,name){
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download=name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+const quote=x=>'"'+x.replaceAll('"','""')+'"'
+el('save').onclick=()=>download([head,...filtered.map(r=>[r.date,quote(r.id),quote(r.item),r.q,r.c/100,r.p/100].join(','))],'loom-sales')
+el('template').onclick=()=>download(sample,'loom-sample')
+el('upload').onclick=()=>el('file').click()
+el('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>3000000)throw Error('Maximum file size is 3 MB.');load(await f.text(),f.name)}catch(err){el('msg').textContent='Import failed. '+err.message+' Previous data retained.'}e.target.value=''}
+for(const id of ['month','product','query'])el(id).oninput=render
+el('reset').onclick=()=>{for(const id of ['month','product','query'])el(id).value='';render()}
+el('demo').onclick=()=>load(sample.join('\n'),'Demo data · 2026')
+el('demo').click()
+</script></html>
