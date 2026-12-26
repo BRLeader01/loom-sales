@@ -1,0 +1,17 @@
+name: Loom checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node checks.cjs
+      - run: python3 -m venv .venv
+      - run: .venv/bin/pip install playwright==1.51.0
+      - run: .venv/bin/python -m playwright install chromium
+      - run: .venv/bin/python test.py
