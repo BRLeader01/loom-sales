@@ -1,10 +1,10 @@
 // Run the actual inline script with minimal DOM stand-ins. No browser layout is simulated.
 const assert=require('node:assert/strict'),fs=require('node:fs')
 const elements={}
-function element(){return {value:'',style:{},children:[],append(n){this.children.push(n)},add(n){this.append(n)},replaceChildren(n){this.children=n?[n]:[]},click(){this.onclick()}}}
+function element(){return {value:'',style:{},setAttribute(){},children:[],append(n){this.children.push(n)},add(n){this.append(n)},replaceChildren(n){this.children=n?[n]:[]},click(){this.onclick()}}}
 const document={getElementById:id=>elements[id]??=element(),createElement:element}
 function Option(text,value){this.text=text;this.value=value}
-const code=fs.readFileSync(__dirname+'/index.html','utf8').split('<script>')[1].split('</script>')[0]
+const code=fs.readFileSync(__dirname+'/index.html','utf8').split('<script>').at(-1).split('</script>')[0]
 eval(code+`
 assert.equal(filtered.length,192)
 el('month').value='2026-02';render();assert.equal(filtered.length,16)
